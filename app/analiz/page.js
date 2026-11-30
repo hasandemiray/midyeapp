@@ -1,3 +1,4 @@
+
 'use client'
 import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
@@ -10,6 +11,7 @@ export default function Analiz() {
   const [records, setRecords] = useState([])
   const [bloklar, setBloklar] = useState({})
   const [toplamKg, setToplamKg] = useState(0)
+  const [toplamEkilenKg, setToplamEkilenKg] = useState(0)
   const [hasatHatSayisi, setHasatHatSayisi] = useState(0)
   const [hasatKg, setHasatKg] = useState(0)
   const [aktifBlok, setAktifBlok] = useState(null)
@@ -19,8 +21,11 @@ export default function Analiz() {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.from('records').select('*')
-      setRecords(data || [])
+      const { data, error } = await supabase.from('records').select('*')
+
+      if (!error) {
+        setRecords(data || [])
+      }
     }
     load()
   }, [])
@@ -30,6 +35,7 @@ export default function Analiz() {
     if (!records.length) return
 
     let toplam = 0
+    let ekilenToplam = 0
     let blokData = {}
     let hasatCount = 0
     let hasatToplamKg = 0
@@ -77,12 +83,21 @@ export default function Analiz() {
         const halat = 56
         const hatMetre = (r.ara || 1) * halat
 
-        let kg = parseFloat(r.kg) || 0
+        // TOPLAM EKİLEN KG - BÜYÜME OLMADAN
+        const kg = parseFloat(r.kg) || 0
+        ekilenToplam += kg * hatMetre
 
-        if (r.cm <= 3) kg *= (4 ** (gun / 240))
-        else if (r.cm <= 4.5) kg *= (2 ** (gun / 150))
+        // GÜNCEL KG - MEVCUT BÜYÜME HESABI
+        let guncelKayitKg = kg
 
-        guncelKg += kg * hatMetre
+        if (r.cm <= 3) {
+          guncelKayitKg *= (4 ** (gun / 240))
+        }
+        else if (r.cm <= 4.5) {
+          guncelKayitKg *= (2 ** (gun / 150))
+        }
+
+        guncelKg += guncelKayitKg * hatMetre
       })
 
       toplam += guncelKg
@@ -105,6 +120,7 @@ export default function Analiz() {
     })
 
     setToplamKg(toplam)
+    setToplamEkilenKg(ekilenToplam)
     setBloklar(blokData)
     setHasatHatSayisi(hasatCount)
     setHasatKg(hasatToplamKg)
@@ -113,7 +129,12 @@ export default function Analiz() {
   }, [records])
 
   return (
-    <div style={{padding:20, background:'#0f172a', minHeight:'100vh', color:'white'}}>
+    <div style={{
+      padding:20,
+      background:'#0f172a',
+      minHeight:'100vh',
+      color:'white'
+    }}>
 
       <button onClick={()=>router.push('/')} style={{
         background:'#334155',
@@ -127,6 +148,8 @@ export default function Analiz() {
 
       <h1 style={{margin:'20px 0'}}>📊 ANALİZ PANELİ</h1>
 
+      {/* YENİ ANALİZ KARTLARI */}
+
       <div style={{
         display:'grid',
         gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',
@@ -134,19 +157,30 @@ export default function Analiz() {
       }}>
 
         <div style={cardPurple}>
-          <div>🏭 Tesis</div>
+          <div>🌱 Toplam Ekilen KG</div>
+          <h2>{toplamEkilenKg.toFixed(0)} kg</h2>
+        </div>
+
+        <div style={cardBlue}>
+          <div>🐚 Güncel KG</div>
           <h2>{toplamKg.toFixed(0)} kg</h2>
         </div>
 
-        <div 
+        <div style={cardOrange}>
+          <div>📈 Toplam Artış</div>
+          <h2>{(toplamKg - toplamEkilenKg).toFixed(0)} kg</h2>
+        </div>
+
+        <div
           style={{...cardGreen, cursor:'pointer'}}
           onClick={() => setShowHasat(!showHasat)}
         >
           <div>🟢 Hasatlık Hat</div>
           <h2>{hasatHatSayisi}</h2>
+          <small>Detay için tıkla</small>
         </div>
 
-        <div style={cardBlue}>
+        <div style={cardTeal}>
           <div>📦 Hasat KG</div>
           <h2>{hasatKg.toFixed(0)} kg</h2>
         </div>
@@ -154,6 +188,7 @@ export default function Analiz() {
       </div>
 
       {/* HASAT LİSTESİ */}
+
       {showHasat && (
         <div style={{
           marginTop:20,
@@ -165,7 +200,7 @@ export default function Analiz() {
           <h3>🟢 Hasatlık Hatlar</h3>
 
           {hasatHatlar.map(h => (
-            <div 
+            <div
               key={h.line}
               onClick={() => router.push(`/hat/${h.line}`)}
               style={{
@@ -186,10 +221,14 @@ export default function Analiz() {
         </div>
       )}
 
+      {/* BLOK DAĞILIMI */}
+
       <h3 style={{marginTop:30}}>Blok Dağılımı</h3>
 
       {Object.keys(bloklar).map(b => {
-        const yuzde = (bloklar[b] / toplamKg) * 100
+        const yuzde = toplamKg > 0
+          ? (bloklar[b] / toplamKg) * 100
+          : 0
 
         return (
           <div
@@ -198,7 +237,10 @@ export default function Analiz() {
             style={{marginBottom:15, cursor:'pointer'}}
           >
 
-            <div style={{display:'flex', justifyContent:'space-between'}}>
+            <div style={{
+              display:'flex',
+              justifyContent:'space-between'
+            }}>
               <span>{b} Blok</span>
               <span>{bloklar[b].toFixed(0)} kg</span>
             </div>
@@ -220,7 +262,8 @@ export default function Analiz() {
         )
       })}
 
-      {/* BLOK DETAY GERİ GELDİ */}
+      {/* BLOK DETAY */}
+
       {aktifBlok && (
         <div style={{
           marginTop:30,
@@ -282,8 +325,8 @@ export default function Analiz() {
             })
 
             return (
-              <div 
-                key={line} 
+              <div
+                key={line}
                 onClick={() => router.push(`/hat/${line}`)}
                 style={{
                   marginBottom:10,
@@ -295,7 +338,10 @@ export default function Analiz() {
                 }}
               >
 
-                <div style={{display:'flex', justifyContent:'space-between'}}>
+                <div style={{
+                  display:'flex',
+                  justifyContent:'space-between'
+                }}>
                   <b>{line}</b>
 
                   {guncelBoy >= 6 && (
@@ -341,6 +387,18 @@ const cardGreen = {
 
 const cardBlue = {
   background:'linear-gradient(135deg,#2563eb,#06b6d4)',
+  padding:20,
+  borderRadius:15
+}
+
+const cardOrange = {
+  background:'linear-gradient(135deg,#d97706,#f59e0b)',
+  padding:20,
+  borderRadius:15
+}
+
+const cardTeal = {
+  background:'linear-gradient(135deg,#0f766e,#14b8a6)',
   padding:20,
   borderRadius:15
 }
