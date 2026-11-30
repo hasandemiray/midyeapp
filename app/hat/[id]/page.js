@@ -303,12 +303,17 @@ if (hatKayitlari.length > 0) {
     const ilkKg = (parseFloat(r.kg) || 0) * hatMetre;
     toplamIlkKg += ilkKg;
 
-    let kg = parseFloat(r.kg) || 0;
+       let kg = parseFloat(r.kg) || 0;
 
-    if (r.cm <= 3) {
-      kg *= (4 ** (gun / 240));
-    } else if (r.cm <= 4.5) {
-      kg *= (2 ** (gun / 150));
+    // İlk 15 gün ağırlık artışı yok.
+    if (gun > 15) {
+      const buyumeGunu = gun - 15;
+
+      if (r.cm <= 3) {
+        kg *= (4 ** (buyumeGunu / 240));
+      } else if (r.cm <= 4.5) {
+        kg *= (2 ** (buyumeGunu / 150));
+      }
     }
 
     guncelKg += kg * hatMetre;

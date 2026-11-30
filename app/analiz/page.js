@@ -1,4 +1,3 @@
-
 'use client'
 import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
@@ -87,14 +86,17 @@ export default function Analiz() {
         const kg = parseFloat(r.kg) || 0
         ekilenToplam += kg * hatMetre
 
-        // GÜNCEL KG - MEVCUT BÜYÜME HESABI
+        // GÜNCEL KG - İLK 15 GÜN BEKLEMELİ
         let guncelKayitKg = kg
 
-        if (r.cm <= 3) {
-          guncelKayitKg *= (4 ** (gun / 240))
-        }
-        else if (r.cm <= 4.5) {
-          guncelKayitKg *= (2 ** (gun / 150))
+        if (gun > 15) {
+          const buyumeGunu = gun - 15
+
+          if (r.cm <= 3) {
+            guncelKayitKg *= (4 ** (buyumeGunu / 240))
+          } else if (r.cm <= 4.5) {
+            guncelKayitKg *= (2 ** (buyumeGunu / 150))
+          }
         }
 
         guncelKg += guncelKayitKg * hatMetre
@@ -284,11 +286,32 @@ export default function Analiz() {
 
             const hatKayit = records.filter(r => r.line === line)
 
+            const siraliHatKayit = [...hatKayit].sort(
+              (a, b) => new Date(a.tarih) - new Date(b.tarih)
+            )
+
             let guncelKg = 0
             let guncelBoy = 0
-            let tarih = null
 
-            hatKayit.forEach(r => {
+            // Hattın ilk ekim tarihi
+            const tarih = siraliHatKayit[0]?.tarih || null
+
+            // Bugünün tarihi
+            const bugunTakvim = new Date()
+            bugunTakvim.setHours(0, 0, 0, 0)
+
+            // İlk ekim tarihi
+            const ekimTakvim = tarih ? new Date(tarih) : new Date()
+            ekimTakvim.setHours(0, 0, 0, 0)
+
+            // İlk ekimden bugüne geçen gün
+            const gecenGun = tarih
+              ? Math.max(0, Math.floor(
+                  (bugunTakvim - ekimTakvim) / (1000 * 60 * 60 * 24)
+                ))
+              : 0
+
+            siraliHatKayit.forEach(r => {
 
               const ekimTarihi = new Date(r.tarih)
               const bugun = new Date()
@@ -314,14 +337,21 @@ export default function Analiz() {
               const halat = 56
               const hatMetre = (r.ara || 1) * halat
 
+              // İLK 15 GÜN AĞIRLIK ARTIŞI YOK
               let kg = parseFloat(r.kg) || 0
 
-              if (r.cm <= 3) kg *= (4 ** (gun / 240))
-              else if (r.cm <= 4.5) kg *= (2 ** (gun / 150))
+              if (gun > 15) {
+                const buyumeGunu = gun - 15
+
+                if (r.cm <= 3) {
+                  kg *= (4 ** (buyumeGunu / 240))
+                } else if (r.cm <= 4.5) {
+                  kg *= (2 ** (buyumeGunu / 150))
+                }
+              }
 
               guncelKg += kg * hatMetre
 
-              if (!tarih) tarih = r.tarih
             })
 
             return (
@@ -358,7 +388,8 @@ export default function Analiz() {
                   )}
                 </div>
 
-                <div>📅 {new Date(tarih).toLocaleDateString()}</div>
+                <div>📅 {tarih ? new Date(tarih).toLocaleDateString() : '-'}</div>
+                <div>⏳ Ekimden beri: {gecenGun} gün</div>
                 <div>🐚 {guncelKg.toFixed(0)} kg</div>
                 <div>📏 {guncelBoy.toFixed(2)} cm</div>
 
