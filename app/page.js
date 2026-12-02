@@ -138,12 +138,13 @@ export default function Home() {
 /* TASARIM */
 
 const anaSayfa = {
+  width: '100%',
   minHeight: '100vh',
   padding: '18px',
   background: '#f1f5f9',
-  maxWidth: 1100,
-  margin: '0 auto',
-  boxSizing: 'border-box'
+  margin: '0',
+  boxSizing: 'border-box',
+  overflowX: 'hidden'
 }
 
 const loadingStyle = {
